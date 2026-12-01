@@ -5,6 +5,39 @@
 // Pinagem: ver docs/PINAGEM_EPICO_2.md
 // ============================================================================
 
+// O alvo vem do próprio SDK (sdkconfig.h), não de flag manual: não tem como o
+// binário de uma placa sair com a pinagem da outra.
+#include <sdkconfig.h>
+
+#if CONFIG_IDF_TARGET_ESP32
+// ============================================================================
+// ESP32 clássico — DevKit V1 de 30 pinos (ESP-WROOM-32, sem PSRAM, flash 4MB)
+// env `esp32dev` do platformio.ini. Ver docs/PINAGEM_EPICO_2.md seção 10.
+// Evitados: strapping (0, 2, 5, 12, 15), flash (6–11), UART0 (1, 3).
+// ============================================================================
+
+// --- INMP441 (microfone I2S) — barramento I2S0 (RX) ---
+#define MIC_SD 35  // SD  — D35 (só entrada: serve para dado, não para clock)
+#define MIC_WS 33  // WS  — D33
+#define MIC_SCK 32 // SCK — D32
+// L/R do INMP441 ligado a GND => captura no canal ESQUERDO (mono)
+
+// --- MAX98357A (amplificador I2S) — barramento I2S1 (TX) ---
+#define SPK_DIN 25  // DIN  — D25
+#define SPK_BCLK 26 // BCLK — D26
+#define SPK_LRC 27  // LRC  — D27
+
+// --- LED RGB indicador de estado (cátodo comum) ---
+// Fileira de baixo, longe das linhas I2S. Mesmos resistores do satélite S3.
+#define LED_R_PIN 18 // D18
+#define LED_G_PIN 19 // D19
+#define LED_B_PIN 21 // D21
+
+#else
+// ============================================================================
+// ESP32-S3 N16R8 (DevKitC-1) — env `esp32-s3-devkitc-1`, satélite original
+// ============================================================================
+
 // --- INMP441 (microfone I2S) — barramento I2S0 (RX) ---
 #define MIC_SD 12 // SD  (DOUT) — dado do microfone  (ESP32 <- INMP441) [movido de GPIO4]
 #define MIC_WS 5  // WS  (LRCLK) — word select        (ESP32 -> INMP441)
@@ -21,6 +54,7 @@
 #define LED_R_PIN 10
 #define LED_G_PIN 13
 #define LED_B_PIN 14
+#endif
 
 // PWM (LEDC). Frequência baixa de propósito: o GPIO13 é vizinho do GPIO12 (SD do
 // microfone) no header, e quanto menos bordas por segundo menor o acoplamento na
@@ -84,7 +118,8 @@
 // frase, que é o mesmo fenômeno que levou WAKE_LISTEN_SILENCE_MS a 5000.
 #define LED_THINKING_AFTER_MS 1200
 
-// GPIO2 reservado para o botão físico (não usado nesta rodada — open-mic)
+// Botão físico reservado (não usado nesta rodada — open-mic): GPIO2 no S3,
+// GPIO23 (D23) no ESP32 clássico.
 
 // --- Parâmetros de áudio (devem casar com o protocolo do servidor) ---
 #define SAMPLE_RATE 16000  // 16 kHz
@@ -103,6 +138,11 @@
 // Reprodução: o Gemini despeja a resposta em rajada (>100 KB em ~1s), muito mais
 // rápido que o tempo real (16 KB/s). Buffer grande na PSRAM absorve a rajada.
 #define PLAYBACK_BUFFER_BYTES (512 * 1024) // ~16 s @ 16k, alocado na PSRAM
+// Sem PSRAM (ESP32 clássico) o buffer sai da RAM interna: tenta este tamanho
+// (~2 s) e, se o heap não tiver, cai para PLAYBACK_BUFFER_MIN_BYTES. Rajadas
+// maiores que o buffer picotam o áudio (ver docs/PINAGEM_EPICO_2.md seção 9).
+#define PLAYBACK_BUFFER_INTERNAL_BYTES (64 * 1024)
+#define PLAYBACK_BUFFER_MIN_BYTES 24576
 
 // Bloco que o playbackTask entrega ao I2S por iteracao, e sua duracao. Um
 // bloco de silencio injetado por falta de audio custa exatamente isto de

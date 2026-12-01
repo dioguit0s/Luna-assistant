@@ -706,12 +706,14 @@ void setup() {
   // o log é descartado quando ninguém lê; o buffer maior segura as rajadas
   // (boot, wake stats) com o monitor aberto.
   Serial.setTxBufferSize(4096);
-  Serial.setTxTimeoutMs(0);
+#if ARDUINO_USB_CDC_ON_BOOT
+  Serial.setTxTimeoutMs(0); // só existe no HWCDC; na UART0 (ESP32 clássico) não bloqueia
+#endif
   Serial.begin(115200);
   // USB Serial/JTAG (HWCDC): o USB reenumera no boot e o monitor leva um instante
   // para reconectar. Sem esta espera, o banner e os primeiros logs se perdem.
   delay(1200);
-  Serial.println("\n=== Luna — Satélite ESP32-S3 (Épico 2) ===");
+  Serial.printf("\n=== Luna — Satélite %s (Épico 2) ===\n", CONFIG_IDF_TARGET);
   Serial.printf("Firmware: %s+%s\n", FW_VERSION, FW_BUILD);
   Serial.printf("PSRAM: %s\n", psramFound() ? "detectada" : "AUSENTE");
   Serial.printf("Boot anterior: %s\n", resetReasonStr(esp_reset_reason()));
@@ -741,7 +743,11 @@ void setup() {
                                                &playbackBufferStruct);
   } else {
     Serial.println("[erro] PSRAM indisponível — buffer de playback reduzido");
-    playbackBuffer = xStreamBufferCreate(24576, PLAYBACK_READ_TRIGGER_BYTES);
+    playbackBuffer =
+        xStreamBufferCreate(PLAYBACK_BUFFER_INTERNAL_BYTES, PLAYBACK_READ_TRIGGER_BYTES);
+    if (!playbackBuffer) {
+      playbackBuffer = xStreamBufferCreate(PLAYBACK_BUFFER_MIN_BYTES, PLAYBACK_READ_TRIGGER_BYTES);
+    }
   }
 
   // Pré-buffer de captura na PSRAM: a RAM interna fica reservada para as arenas

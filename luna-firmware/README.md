@@ -103,6 +103,12 @@ pio run -t upload       # grava
 pio device monitor      # log serial (115200)
 ```
 
+**ESP32 clássico (DevKit V1 / ESP-WROOM-32):** env `esp32dev`. O padrão continua sendo o
+S3; para a placa clássica passe `-e esp32dev` em todo comando (`pio run -e esp32dev -t upload`).
+A pinagem muda sozinha pelo alvo do SDK (`include/config.h`) e está em
+[`docs/PINAGEM_EPICO_2.md`](../docs/PINAGEM_EPICO_2.md#10-variante-esp32-clássico-devkit-v1-30-pinos).
+Essa placa fica fora da release/OTA: a imagem publicada é de S3, então ela atualiza só por USB.
+
 ### Versão do firmware
 
 `custom_fw_version` no `platformio.ini` é a versão (semver) dos builds locais e da release

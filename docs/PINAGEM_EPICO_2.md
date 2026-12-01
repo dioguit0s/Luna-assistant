@@ -1,5 +1,8 @@
 # Pinagem do Protótipo — Épico 2 (Satélite ESP32-S3)
 
+> Satélite montado com **ESP32 clássico (DevKit V1, ESP-WROOM-32)**? A pinagem é outra:
+> ver a [seção 10](#10-variante-esp32-clássico-devkit-v1-30-pinos).
+
 **Escopo:** Módulo Zero — protoboard de validação de hardware
 **Placa:** ESP32-S3 DevKit (confirmar variante — ver seção 5 sobre pinos reservados)
 
@@ -292,3 +295,49 @@ WS são quadradas de 50% de duty, então devem marcar ~1,6 V (metade de 3,3 V) n
 pad do módulo; 0 V significa clock que não chega.
 
 **Instrumentação vale mais que palpite.** Os medidores que resolveram cada impasse: nível de pico do mic (`AudioCapture::lastPeak`), heap livre na desconexão do WS, e log do tamanho do chunk vindo do Gemini. Quando um sintoma reaparecer, meça antes de mexer.
+
+---
+
+## 10. Variante ESP32 clássico (DevKit V1, 30 pinos)
+
+Placa com módulo **ESP-WROOM-32**, USB micro com ponte serial, serigrafia `D13`, `D25`,
+`RX2`, `VIN`… Não é S3: os GPIOs do S3 (5, 6, 7, 10, 12–14, 16, 17) ou não existem no
+header ou caem em pino de strapping/flash. O firmware escolhe a pinagem pelo alvo do SDK
+(`CONFIG_IDF_TARGET_ESP32` em `include/config.h`) — gravar com `pio run -e esp32dev -t upload`.
+
+| Serigrafia | GPIO | Ligação | Observação |
+|---|---|---|---|
+| D32 | 32 | INMP441 **SCK** | |
+| D33 | 33 | INMP441 **WS** | |
+| D35 | 35 | INMP441 **SD** | só entrada (sem pull-up interno) — serve para dado |
+| D25 | 25 | MAX98357A **DIN** | |
+| D26 | 26 | MAX98357A **BCLK** | |
+| D27 | 27 | MAX98357A **LRC** | |
+| D18 | 18 | LED **R** (300Ω) | |
+| D19 | 19 | LED **G** (300Ω) | |
+| D21 | 21 | LED **B** (300Ω) | |
+| D23 | 23 | botão (reservado) | não usado nesta rodada |
+| VIN | — | MAX98357A **VIN** | 5 V do USB — mesmo papel do `5VIN` do S3 |
+| 3V3 | — | INMP441 **VDD** | |
+| GND | — | GNDs, INMP441 **L/R**, comum do LED | |
+
+Demais ligações (SD/GAIN do amplificador soltos, L/R do mic no GND, um resistor por
+canal do LED) iguais às seções 2–4.
+
+**Evitados nesta placa:** GPIO0, 2, 5, 12, 15 (strapping — o 12 em nível alto no boot
+muda a tensão da flash e a placa não sobe), 6–11 (flash interna, nem saem no header de
+30 pinos), 1 e 3 (UART0: log e gravação), 34–39 para qualquer saída (só entrada).
+**Livres:** 4, 13, 14, 16, 17, 22, 34, 36 (VP), 39 (VN).
+
+**Diferenças de comportamento** (o código já trata, mas convém saber):
+
+- **Sem PSRAM.** O buffer de playback sai da RAM interna com 64 KB (~2 s) em vez de
+  512 KB; se o Gemini despejar uma resposta longa em rajada, o áudio pode picotar
+  (mesmo sintoma da seção 9). A coleta de clipes de wake word fica desligada.
+- **Flash de 4 MB** com `min_spiffs.csv`: duas partições de app de 1,9 MB (o build
+  ocupa ~1,54 MB).
+- **Log na UART0** pela ponte serial da placa (CP2102/CH340), não no USB nativo.
+- **Fora do OTA pelo painel:** a release publica só a imagem do S3, e o `esp_ota_end`
+  recusa imagem de outro chip. Atualizar por USB.
+- O truque do pull-up interno da seção 9 não vale no **GPIO35** (pinos 34–39 não
+  têm pull-up). Para diagnosticar o mic, troque temporariamente o SD para o GPIO4.
